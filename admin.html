@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Prewedding Trip Link Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f4f3ef;
+      --surface: #ffffff;
+      --text: #1f2022;
+      --muted: #686b70;
+      --accent: #8c6d46;
+      --border: #e0dcd3;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); padding: 24px 16px 60px; }
+    .container { max-width: 920px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 6px; }
+    p.sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 20px; }
+    .card h2 { font-size: 16px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+      font-family: inherit; font-size: 13.5px; background: #faf9f7;
+    }
+    .row-item {
+      display: grid; gap: 8px; padding: 12px; background: #faf9f7; border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 10px; position: relative;
+    }
+    .itin-grid { grid-template-columns: 70px 130px 90px 1fr 1fr; }
+    .budget-grid { grid-template-columns: 140px 1fr 120px 90px 110px; }
+    .btn {
+      padding: 10px 16px; border: none; border-radius: 8px; font-weight: 600; font-size: 13.5px;
+      cursor: pointer; transition: 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: 12px; }
+    .trip-list-item {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 12px; border-bottom: 1px solid var(--border);
+    }
+    .trip-list-item:last-child { border-bottom: none; }
+    .copy-box {
+      display: flex; gap: 8px; align-items: center; background: #f2efe9; padding: 10px 12px;
+      border-radius: 8px; margin-top: 12px; font-size: 13px;
+    }
+    @media (max-width: 720px) {
+      .itin-grid, .budget-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Admin Portal — Prewedding Trip</h1>
+    <p class="sub">Kelola link klien dan tambahkan itinerary & estimasi budget baru langsung ke Google Sheets.</p>
+
+    <!-- DAFTAR TRIP AKTIF & GENERATOR LINK -->
+    <div class="card">
+      <h2>🔗 Daftar Trip Tersimpan & Link Klien</h2>
+      <div style="margin-bottom: 12px;">
+        <label>Base URL Halaman Klien (otomatis terdeteksi, bisa disesuaikan jika perlu)</label>
+        <input type="text" id="base-client-url" />
+      </div>
+      <div id="existing-trips-list">Memuat daftar trip dari Google Sheets...</div>
+    </div>
+
+    <!-- FORM BUAT TRIP BARU -->
+    <div class="card">
+      <h2>➕ Buat Trip Prewedding Baru</h2>
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <div>
+          <label>Trip ID (tanpa spasi, untuk URL)</label>
+          <input type="text" id="f-trip-id" placeholder="misal: kyoto-nov27" />
+        </div>
+        <div>
+          <label>Nama Pasangan</label>
+          <input type="text" id="f-couple" placeholder="misal: Hendry & Steffanny" />
+        </div>
+        <div>
+          <label>Destinasi</label>
+          <input type="text" id="f-dest" placeholder="misal: Kyoto & Osaka, Japan" />
+        </div>
+        <div>
+          <label>Mata Uang Utama Negara Tujuan</label>
+          <select id="f-curr">
+            <option value="VND">VND (Vietnam Dong)</option>
+            <option value="JPY">JPY (Japanese Yen)</option>
+            <option value="KRW">KRW (Korean Won)</option>
+            <option value="SGD">SGD (Singapore Dollar)</option>
+            <option value="USD">USD (US Dollar)</option>
+            <option value="EUR">EUR (Euro)</option>
+            <option value="THB">THB (Thai Baht)</option>
+          </select>
+        </div>
+        <div>
+          <label>Tanggal Mulai</label>
+          <input type="text" id="f-start" placeholder="14 Maret 2027" />
+        </div>
+        <div>
+          <label>Tanggal Selesai</label>
+          <input type="text" id="f-end" placeholder="18 Maret 2027" />
+        </div>
+        <div>
+          <label>Kurs Cadangan ke IDR (Fallback)</label>
+          <input type="number" step="any" id="f-fallback" value="0.625" />
+        </div>
+        <div>
+          <label>URL Foto Cover (Hero Banner)</label>
+          <input type="text" id="f-hero" placeholder="https://images.unsplash.com/..." />
+        </div>
+      </div>
+
+      <h3 style="font-size:14px; margin: 18px 0 8px;">Jadwal Rundown & Hotel</h3>
+      <div id="itin-rows"></div>
+      <button type="button" class="btn btn-outline" onclick="addItinRow()">+ Tambah Baris Rundown</button>
+
+      <h3 style="font-size:14px; margin: 18px 0 8px;">Rincian Estimasi Budget</h3>
+      <div id="budget-rows"></div>
+      <button type="button" class="btn btn-outline" onclick="addBudgetRow()">+ Tambah Item Budget</button>
+
+      <div style="margin-top: 22px; display:flex; gap:10px; align-items:center;">
+        <button type="button" class="btn btn-primary" id="btn-save" onclick="saveFullTrip()">Simpan ke Google Sheets & Generate Link</button>
+        <span id="save-status" style="font-size:13px; color:var(--muted);"></span>
+      </div>
+
+      <div id="generated-result" class="copy-box" style="display:none;">
+        <strong style="white-space:nowrap;">Link Klien:</strong>
+        <input type="text" id="final-link" readonly style="background:#fff;" />
+        <button type="button" class="btn btn-primary" onclick="copyFinalLink()">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqTjKDQi9G0jYaW1XzDLvR8__xfmAUzVBPeTsBAjnxTIawb86JbZp_ZnVXuoWepi4i6A/exec";
+
+    // Set default base URL mengarah ke index.html di folder yang sama
+    const defaultClientBase = window.location.href.replace(/admin\.html.*$/i, 'index.html').split('?')[0];
+    document.getElementById('base-client-url').value = defaultClientBase;
+
+    async function loadExistingTrips() {
+      const wrap = document.getElementById('existing-trips-list');
+      try {
+        const res = await fetch(`${APPS_SCRIPT_URL}?action=list`);
+        const json = await res.json();
+        if (json.status === 'success' && json.trips.length > 0) {
+          wrap.innerHTML = json.trips.map(t => {
+            const base = document.getElementById('base-client-url').value;
+            const shareUrl = `${base}?trip=${encodeURIComponent(t.trip_id)}`;
+            return `
+              <div class="trip-list-item">
+                <div>
+                  <strong>${t.couple_name}</strong> — ${t.destination}
+                  <div style="font-size:12px; color:var(--muted);">ID: <code>${t.trip_id}</code> | ${t.start_date} – ${t.end_date}</div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <a href="${shareUrl}" target="_blank" class="btn btn-outline" style="text-decoration:none; font-size:12px;">Buka Preview</a>
+                  <button class="btn btn-primary" style="font-size:12px;" onclick="copyText('${t.trip_id}')">Copy Link Klien</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          wrap.innerHTML = `<div style="font-size:13px; color:var(--muted);">Belum ada data trip.</div>`;
+        }
+      } catch (e) {
+        wrap.innerHTML = `<div style="font-size:13px; color:#b91c1c;">Gagal memuat daftar trip: ${e.message}</div>`;
+      }
+    }
+
+    function copyText(tripId) {
+      const base = document.getElementById('base-client-url').value;
+      const url = `${base}?trip=${encodeURIComponent(tripId)}`;
+      navigator.clipboard.writeText(url);
+      alert("Link klien berhasil disalin:\n" + url);
+    }
+
+    function addItinRow() {
+      const div = document.createElement('div');
+      div.className = 'row-item itin-grid';
+      div.innerHTML = `
+        <div><label>Hari Ke-</label><input type="number" class="i-day" value="1" min="1"></div>
+        <div><label>Tanggal</label><input type="text" class="i-date" placeholder="Min, 14 Mar 2027"></div>
+        <div><label>Jam</label><input type="text" class="i-time" placeholder="08:00"></div>
+        <div><label>Judul Aktivitas</label><input type="text" class="i-title" placeholder="Sesi Foto Lokasi 1"></div>
+        <div><label>Nama Hotel</label><input type="text" class="i-hotel" placeholder="Nama Hotel"></div>
+        <div style="grid-column: 1 / -1; display:grid; grid-template-columns: 1fr 1fr auto; gap:8px;">
+          <input type="text" class="i-desc" placeholder="Deskripsi singkat, konsep wardrobe, catatan lokasi...">
+          <input type="text" class="i-maps" placeholder="Link Google Maps Hotel (https://maps.google.com/...)">
+          <button type="button" class="btn btn-danger" onclick="this.closest('.row-item').remove()">Hapus</button>
+        </div>
+      `;
+      document.getElementById('itin-rows').appendChild(div);
+    }
+
+    function addBudgetRow() {
+      const div = document.createElement('div');
+      div.className = 'row-item budget-grid';
+      div.innerHTML = `
+        <div><label>Kategori</label><input type="text" class="b-cat" placeholder="Hotel / Tiket / Transport"></div>
+        <div><label>Nama Item</label><input type="text" class="b-item" placeholder="Contoh: Sewa Mobil 3 Hari"></div>
+        <div><label>Nominal</label><input type="number" class="b-amount" placeholder="1500000"></div>
+        <div><label>Kurs</label>
+          <select class="b-curr">
+            <option value="IDR">IDR</option>
+            <option value="VND">VND</option>
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+            <option value="SGD">SGD</option>
+            <option value="KRW">KRW</option>
+            <option value="EUR">EUR</option>
+          </select>
+        </div>
+        <div><label>Status</label>
+          <select class="b-status">
+            <option value="Estimate">Estimate</option>
+            <option value="Paid">Paid</option>
+          </select>
+        </div>
+        <div style="grid-column: 1 / -1; display:grid; grid-template-columns: 1fr auto; gap:8px;">
+          <input type="text" class="b-notes" placeholder="Catatan tambahan (opsional)">
+          <button type="button" class="btn btn-danger" onclick="this.closest('.row-item').remove()">Hapus</button>
+        </div>
+      `;
+      document.getElementById('budget-rows').appendChild(div);
+    }
+
+    async function saveFullTrip() {
+      const tripId = document.getElementById('f-trip-id').value.trim();
+      if (!tripId) return alert("Trip ID wajib diisi!");
+
+      const btn = document.getElementById('btn-save');
+      const statusEl = document.getElementById('save-status');
+      btn.disabled = true;
+      statusEl.innerText = "Menyimpan ke Google Sheets...";
+
+      const tripRow = [
+        tripId,
+        document.getElementById('f-couple').value.trim(),
+        document.getElementById('f-dest').value.trim(),
+        document.getElementById('f-start').value.trim(),
+        document.getElementById('f-end').value.trim(),
+        document.getElementById('f-curr').value,
+        Number(document.getElementById('f-fallback').value) || 1,
+        document.getElementById('f-hero').value.trim()
+      ];
+
+      const itineraryRows = [...document.querySelectorAll('#itin-rows .row-item')].map(row => [
+        tripId,
+        Number(row.querySelector('.i-day').value) || 1,
+        row.querySelector('.i-date').value.trim(),
+        row.querySelector('.i-time').value.trim(),
+        row.querySelector('.i-title').value.trim(),
+        row.querySelector('.i-desc').value.trim(),
+        row.querySelector('.i-hotel').value.trim(),
+        row.querySelector('.i-maps').value.trim()
+      ]).filter(r => r[4] !== "");
+
+      const budgetRows = [...document.querySelectorAll('#budget-rows .row-item')].map(row => [
+        tripId,
+        row.querySelector('.b-cat').value.trim() || 'Lain-lain',
+        row.querySelector('.b-item').value.trim(),
+        Number(row.querySelector('.b-amount').value) || 0,
+        row.querySelector('.b-curr').value,
+        row.querySelector('.b-status').value,
+        row.querySelector('.b-notes').value.trim()
+      ]).filter(r => r[2] !== "");
+
+      try {
+        await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'createFullTrip',
+            tripRow,
+            itineraryRows,
+            budgetRows
+          })
+        });
+
+        const base = document.getElementById('base-client-url').value;
+        const shareUrl = `${base}?trip=${encodeURIComponent(tripId)}`;
+        document.getElementById('final-link').value = shareUrl;
+        document.getElementById('generated-result').style.display = 'flex';
+        statusEl.innerText = "✅ Berhasil disimpan!";
+        setTimeout(loadExistingTrips, 1500);
+      } catch (err) {
+        statusEl.innerText = "❌ Gagal menyimpan: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function copyFinalLink() {
+      const input = document.getElementById('final-link');
+      input.select();
+      navigator.clipboard.writeText(input.value);
+      alert("Link berhasil disalin!");
+    }
+
+    // Inisialisasi awal
+    addItinRow();
+    addBudgetRow();
+    loadExistingTrips();
+  </script>
+</body>
+</html>
