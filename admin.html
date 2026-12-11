@@ -65,8 +65,8 @@
     <div class="card">
       <h2>🔗 Daftar Trip Tersimpan & Link Klien</h2>
       <div style="margin-bottom: 12px;">
-        <label>Base URL Halaman Klien (otomatis terdeteksi, bisa disesuaikan jika perlu)</label>
-        <input type="text" id="base-client-url" />
+        <label>Base URL Halaman Klien (otomatis mengarah ke root domain)</label>
+        <input type="text" id="base-client-url" onchange="loadExistingTrips()" />
       </div>
       <div id="existing-trips-list">Memuat daftar trip dari Google Sheets...</div>
     </div>
@@ -141,9 +141,15 @@
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqTjKDQi9G0jYaW1XzDLvR8__xfmAUzVBPeTsBAjnxTIawb86JbZp_ZnVXuoWepi4i6A/exec";
 
-    // Set default base URL mengarah ke index.html di folder yang sama
-    const defaultClientBase = window.location.href.replace(/admin\.html.*$/i, 'index.html').split('?')[0];
+    // Otomatis arahkan ke root domain (https://sessionstrip.liexiande.com/)
+    const defaultClientBase = window.location.origin + '/';
     document.getElementById('base-client-url').value = defaultClientBase;
+
+    function buildClientUrl(tripId) {
+      let base = document.getElementById('base-client-url').value.trim();
+      if (!base.endsWith('/')) base += '/';
+      return `${base}?trip=${encodeURIComponent(tripId)}`;
+    }
 
     async function loadExistingTrips() {
       const wrap = document.getElementById('existing-trips-list');
@@ -152,8 +158,7 @@
         const json = await res.json();
         if (json.status === 'success' && json.trips.length > 0) {
           wrap.innerHTML = json.trips.map(t => {
-            const base = document.getElementById('base-client-url').value;
-            const shareUrl = `${base}?trip=${encodeURIComponent(t.trip_id)}`;
+            const shareUrl = buildClientUrl(t.trip_id);
             return `
               <div class="trip-list-item">
                 <div>
@@ -176,8 +181,7 @@
     }
 
     function copyText(tripId) {
-      const base = document.getElementById('base-client-url').value;
-      const url = `${base}?trip=${encodeURIComponent(tripId)}`;
+      const url = buildClientUrl(tripId);
       navigator.clipboard.writeText(url);
       alert("Link klien berhasil disalin:\n" + url);
     }
@@ -286,8 +290,7 @@
           })
         });
 
-        const base = document.getElementById('base-client-url').value;
-        const shareUrl = `${base}?trip=${encodeURIComponent(tripId)}`;
+        const shareUrl = buildClientUrl(tripId);
         document.getElementById('final-link').value = shareUrl;
         document.getElementById('generated-result').style.display = 'flex';
         statusEl.innerText = "✅ Berhasil disimpan!";
